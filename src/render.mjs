@@ -77,7 +77,7 @@ export function renderHtml(data) {
   .page { max-width: 1060px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
   .hero-header { text-align: center; padding: 10px 12px 4px; }
   .hero-kicker { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 500; color: var(--muted); background: var(--surface); border: 1px solid var(--border); padding: 5px 12px; border-radius: 999px; margin-bottom: 14px; }
-  .sun-dot { width: 8px; height: 8px; border-radius: 50%; background: linear-gradient(135deg, var(--sun-pale), var(--sun-light) 55%, var(--sun-edge)); display: inline-block; }
+  .sun-mark { width: 15px; height: 7.5px; border-radius: 15px 15px 0 0; background: linear-gradient(180deg, var(--sun-edge) 0%, var(--sun-light) 55%, var(--sun-pale) 100%); display: inline-block; flex-shrink: 0; }
   h1 { font-size: clamp(32px, 5vw, 52px); line-height: 1.06; font-weight: 600; letter-spacing: -0.042em; margin-bottom: 12px; }
   h1 .muted-line { display: block; color: var(--muted); }
   .hero-sub { font-size: 15px; line-height: 23px; color: var(--muted); max-width: 560px; margin: 0 auto; }
@@ -145,7 +145,7 @@ export function renderHtml(data) {
 <body>
 <main class="page">
   <header class="hero-header">
-    <div class="hero-kicker"><span class="sun-dot"></span><span class="num">Tier ${tier.tier}/7 · ${tier.name} · ${data.year}</span></div>
+    <div class="hero-kicker"><span class="sun-mark" aria-hidden="true"></span><span class="num">Tier ${tier.tier}/7 · ${tier.name} · ${data.year}</span></div>
     <h1>Flat AI subscriptions.<span class="muted-line num">${fmtUsd(t.apiCostUsd, 0)} in API compute.</span></h1>
     <p class="hero-sub"><em>"${tier.roast}"</em> — <strong class="num">${fmtTokens(t.totalTokens)}</strong> tokens (~${fmtNum(funny.novels)} novels) across <strong class="num">${fmtNum(t.turns)}</strong> turns.</p>
   </header>

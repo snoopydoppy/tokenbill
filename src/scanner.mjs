@@ -100,6 +100,89 @@ function fetchRemoteStats(sshHost) {
   }
 }
 
+function scanCodexSessionsDirect(year, ratesDoc, state) {
+  const base = path.join(HOME, ".codex", "sessions", String(year));
+  if (!fs.existsSync(base)) return false;
+  const files = [];
+  const walk = (dir) => {
+    let entries;
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of entries) {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) walk(full);
+      else if (e.name.endsWith(".jsonl")) files.push(full);
+    }
+  };
+  walk(base);
+  if (!files.length) return false;
+
+  let totalCost = 0, totalSav = 0, totalToks = 0;
+  const days = new Set();
+  for (const fp of files) {
+    let model = "gpt-5-codex";
+    let lastTotal = null;
+    let fileDay = null;
+    try {
+      const lines = fs.readFileSync(fp, "utf8").split("\n");
+      for (const line of lines) {
+        if (!line) continue;
+        if (line.includes('"turn_context"')) {
+          try {
+            const d = JSON.parse(line);
+            if (d.payload?.model) model = d.payload.model;
+          } catch {}
+        } else if (line.includes('"token_count"')) {
+          try {
+            const d = JSON.parse(line);
+            const u = d.payload?.info?.total_token_usage;
+            if (u) {
+              lastTotal = u;
+              if (d.timestamp) fileDay = String(d.timestamp).slice(0, 10);
+            }
+          } catch {}
+        }
+      }
+    } catch { continue; }
+    if (!lastTotal) continue;
+    const day = fileDay && fileDay.startsWith(`${year}-`) ? fileDay : `${year}-01-01`;
+    const inp = Math.max(0, Number(lastTotal.input_tokens || 0) - Number(lastTotal.cached_input_tokens || 0));
+    const p = priceTokens(model, {
+      inputTokens: inp,
+      outputTokens: Number(lastTotal.output_tokens || 0),
+      cacheReadInputTokens: Number(lastTotal.cached_input_tokens || 0),
+      cacheCreationInputTokens: 0,
+    }, ratesDoc);
+    totalCost += p.costUsd;
+    totalSav += p.cacheSavingsUsd;
+    totalToks += p.totalTokens;
+    days.add(day);
+    state.activeDays.add(day);
+    state.byModel[model] ??= { model, costUsd: 0, totalTokens: 0 };
+    state.byModel[model].costUsd += p.costUsd;
+    state.byModel[model].totalTokens += p.totalTokens;
+    const moKey = day.slice(0, 7);
+    state.byMonth[moKey] ??= { month: moKey, costUsd: 0, verifiedCostUsd: 0, estimatedCostUsd: 0, totalTokens: 0 };
+    state.byMonth[moKey].costUsd += p.costUsd;
+    state.byMonth[moKey].verifiedCostUsd += p.costUsd;
+    state.byMonth[moKey].totalTokens += p.totalTokens;
+  }
+
+  if (totalCost > 0.5) {
+    const sorted = [...days].sort();
+    state.sources.push({
+      label: "ChatGPT / Codex",
+      window: sorted.length ? `${sorted[0].slice(5, 7)}–${sorted[sorted.length - 1].slice(5, 7)}` : String(year),
+      costUsd: totalCost,
+      tokens: totalToks,
+    });
+    state.verifiedCostUsd += totalCost;
+    state.cacheSavingsUsd += totalSav;
+    state.totalTokens += totalToks;
+    return true;
+  }
+  return false;
+}
+
 function ingestT3Cache(state, year, skipClaude) {
   const p = path.join(HOME, ".t3", "userdata", "usage-summary-cache-v1.json");
   const data = safeReadJson(p);
@@ -281,7 +364,12 @@ export function scanAll(options = {}) {
     ingestClaudeStatsCache(localSc, "Claude · This machine", ratesDoc, state, { year, minDay });
   }
 
-  ingestT3Cache(state, year, hasLocalClaude);
+  const hadT3 = fs.existsSync(path.join(HOME, ".t3", "userdata", "usage-summary-cache-v1.json"));
+  if (hadT3) {
+    ingestT3Cache(state, year, hasLocalClaude);
+  } else {
+    scanCodexSessionsDirect(year, ratesDoc, state);
+  }
 
   const git = options.noGit ? { totalCommits: 0, activeRepos: 0, lateNightCommits: 0, longestStreak: 0, peakDay: null, byHour: Array(24).fill(0) } : scanGitCommits(year);
 
