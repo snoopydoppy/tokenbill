@@ -5,6 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { getTier, getFunnyStats } from "./tiers.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -32,6 +33,8 @@ export function renderHtml(data) {
 
   const t = data.totals;
   const g = data.git;
+  const tier = getTier(t.apiCostUsd);
+  const funny = getFunnyStats(t, g);
   const roi = t.subPaidUsd > 0 ? t.apiCostUsd / t.subPaidUsd : 0;
   const saved = Math.max(0, t.apiCostUsd - t.subPaidUsd);
   const peakMonth = data.monthly.reduce((a, b) => (b.costUsd > (a?.costUsd || 0) ? b : a), null);
@@ -142,9 +145,9 @@ export function renderHtml(data) {
 <body>
 <main class="page">
   <header class="hero-header">
-    <div class="hero-kicker"><span class="sun-dot"></span><span class="num">tokenbill · ${data.year} · ${t.activeDays} active days</span></div>
+    <div class="hero-kicker"><span class="sun-dot"></span><span class="num">Tier ${tier.tier}/7 · ${tier.name} · ${data.year}</span></div>
     <h1>Flat AI subscriptions.<span class="muted-line num">${fmtUsd(t.apiCostUsd, 0)} in API compute.</span></h1>
-    <p class="hero-sub"><strong class="num">${fmtTokens(t.totalTokens)}</strong> tokens across <strong class="num">${fmtNum(t.turns)}</strong> AI turns. Without prompt caching, retail API billing would have reached <strong class="num">${fmtUsd(t.uncachedEquivalentUsd, 0)}</strong>.</p>
+    <p class="hero-sub"><em>"${tier.roast}"</em> — <strong class="num">${fmtTokens(t.totalTokens)}</strong> tokens (~${fmtNum(funny.novels)} novels) across <strong class="num">${fmtNum(t.turns)}</strong> turns.</p>
   </header>
 
   <section class="stage-light">

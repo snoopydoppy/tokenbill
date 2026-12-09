@@ -1,6 +1,6 @@
 {
   "name": "tokenbill",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "See what your flat AI subscriptions would have cost on API billing. 100% local, zero uploads.",
   "type": "module",
   "license": "MIT",

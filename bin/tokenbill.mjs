@@ -9,6 +9,7 @@ import path from "node:path";
 import { execFile } from "node:child_process";
 import { scanAll } from "../src/scanner.mjs";
 import { renderHtml } from "../src/render.mjs";
+import { getTier } from "../src/tiers.mjs";
 
 function parseArgs(argv) {
   const opts = { subs: 200, year: new Date().getFullYear(), open: true, json: false, noGit: false };
@@ -60,10 +61,13 @@ const outPath = opts.out ? path.resolve(opts.out) : path.join(os.homedir(), `tok
 fs.writeFileSync(outPath, renderHtml(data), "utf8");
 
 const t = data.totals;
+const tier = getTier(t.apiCostUsd);
 const roi = t.subPaidUsd > 0 ? (t.apiCostUsd / t.subPaidUsd).toFixed(1) : "∞";
 console.log("");
 console.log(`  tokenbill · ${data.year} AI usage receipt`);
 console.log(`  ─────────────────────────────────────────────`);
+console.log(`  Rank                 : Tier ${tier.tier}/7 · ${tier.name}`);
+console.log(`  Verdict              : "${tier.roast}"`);
 console.log(`  API-equivalent value : $${Math.round(t.apiCostUsd).toLocaleString("en-US")}`);
 console.log(`  Uncached retail value: $${Math.round(t.uncachedEquivalentUsd).toLocaleString("en-US")}`);
 console.log(`  Flat subscriptions   : $${Math.round(t.subPaidUsd).toLocaleString("en-US")} (${roi}x return)`);
