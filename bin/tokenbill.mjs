@@ -12,7 +12,7 @@ import { renderHtml } from "../src/render.mjs";
 import { getTier } from "../src/tiers.mjs";
 
 function parseArgs(argv) {
-  const opts = { subs: 200, year: new Date().getFullYear(), open: true, json: false, noGit: false };
+  const opts = { subs: 200, year: new Date().getFullYear(), open: true, json: false, noGit: false, share: false, handle: "anonymous", api: process.env.TOKENBILL_API || "https://postmodel.ai/api/tokenbill/submit" };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--help" || a === "-h") opts.help = true;
@@ -21,6 +21,8 @@ function parseArgs(argv) {
     else if (a === "--year" && argv[i + 1]) opts.year = Number(argv[++i]);
     else if (a === "--ssh" && argv[i + 1]) opts.ssh = argv[++i];
     else if (a === "--out" && argv[i + 1]) opts.out = argv[++i];
+    else if (a === "--handle" && argv[i + 1]) opts.handle = argv[++i];
+    else if (a === "--share") opts.share = true;
     else if (a === "--no-open") opts.open = false;
     else if (a === "--no-git") opts.noGit = true;
     else if (a === "--json") opts.json = true;
@@ -43,6 +45,8 @@ Options:
   --year <yyyy>     Year to summarize (default: current year)
   --ssh <host>      Merge Claude stats from a second Mac/Linux machine via SSH
   --out <path>      Output HTML file path (default: ~/tokenbill-<year>.html)
+  --share           Opt-in: upload ONLY aggregate numbers to get a share URL & rank
+  --handle <name>   Optional handle for the leaderboard (used with --share)
   --no-git          Skip scanning local Git repositories
   --no-open         Don't automatically open the HTML receipt in your browser
   --json            Print raw JSON summary to stdout
@@ -76,6 +80,33 @@ console.log(`  Git commits (${data.year})    : ${data.git.totalCommits.toLocaleS
 console.log(`  Privacy              : 0 prompts read · 0 bytes uploaded`);
 console.log(`  Saved receipt        : ${outPath}`);
 console.log("");
+
+if (opts.share) {
+  try {
+    const res = await fetch(opts.api, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        handle: opts.handle,
+        year: data.year,
+        apiCostUsd: t.apiCostUsd,
+        subPaidUsd: t.subPaidUsd,
+        totalTokens: t.totalTokens,
+        gitCommits: data.git.totalCommits,
+        tier: tier.tier,
+        tierName: tier.name,
+      }),
+    });
+    const j = await res.json();
+    if (res.ok && j.url) {
+      console.log(`  Shared receipt       : ${j.url} (Rank #${j.rank})`);
+    } else {
+      console.log(`  Share unavailable    : ${j.error || res.statusText}`);
+    }
+  } catch (e) {
+    console.log(`  Share unavailable    : ${e.message}`);
+  }
+}
 
 if (opts.open) {
   const cmd = process.platform === "darwin" ? "open" : process.platform === "win32" ? "cmd" : "xdg-open";
